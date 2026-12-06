@@ -1,0 +1,33 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: unpack the project
+        run: unzip -q haki-totem-source.zip -d work
+      - name: find the newest Yarn mappings for 1.21.11
+        run: |
+          YARN=$(curl -fsSL https://meta.fabricmc.net/v2/versions/yarn/1.21.11 | python3 -c "import sys,json; d=json.load(sys.stdin); print(max(d,key=lambda x:x['build'])['version'])")
+          echo "Using Yarn $YARN"
+          echo "YARN=$YARN" >> "$GITHUB_ENV"
+      - name: build
+        working-directory: work/haki-totem
+        run: |
+          chmod +x ./gradlew
+          ./gradlew build -Pyarn_mappings="$YARN"
+      - name: save the finished mod
+        uses: actions/upload-artifact@v7
+        with:
+          name: haki-totem-mod
+          path: work/haki-totem/build/libs/*.jar
